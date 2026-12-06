@@ -55,7 +55,7 @@ function card(i,role){
  const tot=i.totalTokens||0,lp=(i.holdings||{})[LP]||0,rs=retailSold(i),av=i.availableTokens??Math.max(0,tot-lp-rs),pc=x=>tot?(x/tot*100):0;
  const minted=['MINTED','SETTLED'].includes(i.status);
  let h=`<article class="card inv st-${esc(i.status)} p-4" id="c-${esc(i.invoiceId)}">
- <div class="flex flex-wrap items-start gap-2"><div class="mr-auto"><h3 class="font-bold">${esc(i.invoiceId)}</h3><div class="text-xs text-[var(--mute)]">${esc(i.sellerGstin)} → ${esc(i.buyerGstin)}</div></div>${tierBadge(i.riskTier)}${provBadge(i.llmProviderUsed)}${badge(i.status,i.status==='QUARANTINED'?'var(--red)':'var(--ind)')}</div>
+ <div class="flex flex-wrap items-start gap-2"><div class="mr-auto"><h3 class="font-bold">${esc(i.invoiceId)}</h3><div class="text-xs text-[var(--mute)]">${esc(i.sellerGstin)} → ${esc(i.buyerGstin)}</div></div>${tierBadge(i.riskTier)}${provBadge(i.llmProviderUsed)}${badge(i.status,(i.status==='QUARANTINED'||i.status==='REJECTED_BY_BUYER')?'var(--red)':'var(--ind)')}</div>
  <div class="mt-3 flex items-baseline gap-2"><span class="disp amt mono">${inr(i.amountInr)}</span><span class="text-xs text-[var(--mute)]">receivable</span></div><div class="flex mt-4 mb-3">${steps}</div>
  <div class="grid grid-cols-3 gap-2 text-xs mono"><div><div class="text-[var(--mute)]">Tenor</div><b class="text-sm">${i.tenorDays||'-'} days</b></div><div><div class="text-[var(--mute)]">Due</div><b class="text-sm">${esc(i.dueDate||'-')}</b></div>
  ${i.velocityDeltaPct!=null?`<div><div class="text-[var(--mute)]">Velocity delta</div><b class="text-sm">${Number(i.velocityDeltaPct).toFixed(1)}%</b></div>`:''}
@@ -75,7 +75,8 @@ function card(i,role){
  const id=esc(i.invoiceId);
  if(role==='msme'&&i.status==='ACCEPTED')h+=`<div class="flex gap-2 items-end mt-3"><label class="text-xs w-28">Discount % p.a.<input class="inp mt-0.5" id="d-${id}" type="number" value="12" step="0.5" min="0"></label><button class="btn" data-act="mint" data-id="${id}">Run AI screen and mint</button></div>`;
  if(role==='msme'&&i.status==='REGISTERED')h+=`<p class="text-xs mt-3 text-[var(--mute)]">Waiting for the anchor buyer to accept.</p>`;
- if(role==='buyer'&&i.status==='REGISTERED')h+=`<button class="btn mt-3" data-act="accept" data-id="${id}">Verify &amp; accept on-chain</button>`;
+ if(i.status==='REJECTED_BY_BUYER')h+=`<p class="text-xs mt-2 text-rose-700"><b>Rejected by Buyer:</b> ${esc(i.rejectionReason||'Disputed receivable')}</p>`;
+ if(role==='buyer'&&i.status==='REGISTERED')h+=`<div class="flex flex-wrap gap-2 mt-3"><button class="btn" data-act="accept" data-id="${id}">Verify &amp; accept on-chain</button><button class="btn alt" style="color:#b91c1c;border-color:#fca5a5" data-act="reject" data-id="${id}">Reject invoice</button></div>`;
  if(role==='inv'&&i.status==='MINTED'&&av>0)h+=`<div class="flex gap-2 items-end mt-3"><label class="text-xs w-24">Tokens<input class="inp mt-0.5" id="n-${id}" type="number" min="1" max="${av}" value="1"></label><button class="btn" data-act="buy" data-id="${id}" data-p="${i.tokenOfferPriceInr}">Buy with UPI</button><span class="text-xs text-[var(--mute)] pb-2" id="t-${id}">${inr(i.tokenOfferPriceInr)}</span></div>`;
  if(role==='admin'&&i.status==='MINTED')h+=`<button class="btn mt-3" data-act="settle" data-id="${id}">Settle and pay out</button>`;
  return h+'</article>';

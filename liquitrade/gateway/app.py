@@ -225,6 +225,28 @@ async def step2_buyer_accept(invoice_id: str, req: BuyerAcceptReq):
     log_event("2_ACCEPTED", f"Buyer {req.buyerId} confirmed {invoice_id} on-chain")
     return {"step": "2_ACCEPTED", "invoice": asset}
 
+class BuyerRejectReq(BaseModel):
+    buyerId: str = "BUYER-CORP-01"
+    reason: str = "Disputed goods/services or PO mismatch"
+
+
+@app.post("/invoices/{invoice_id}/reject")
+async def step2_buyer_reject(invoice_id: str, req: BuyerRejectReq):
+    asset = INVOICES.get(invoice_id)
+    if not asset:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    if asset["status"] != "REGISTERED":
+        raise HTTPException(status_code=400, detail=f"Cannot reject invoice in status {asset['status']}")
+    asset["status"] = "REJECTED_BY_BUYER"
+    asset["rejectionReason"] = (req.reason or "Rejected by Corporate Buyer").strip()
+    asset["rejectedBy"] = req.buyerId
+    sync_to_drunix("RejectInvoice", [invoice_id, req.buyerId, asset["rejectionReason"]], org=2)
+    log_event("2_REJECTED", f"Buyer {req.buyerId} rejected {invoice_id}: {asset['rejectionReason']}")
+    if "save_state" in globals():
+        save_state()
+    return asset
+
+
 
 @app.post("/invoices/{invoice_id}/screen-and-mint")
 async def step3_4_5_ai_gate_and_mint(invoice_id: str, body: Optional[ScreenMintReq] = None):
