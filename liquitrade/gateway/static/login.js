@@ -15,7 +15,7 @@ function renderWalletWait(rec){
  }
  if(rec.status==='PENDING'){
   box.className='mt-3 p-3 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-xs space-y-1 sm:col-span-2';
-  box.innerHTML=`<div class="font-bold flex items-center gap-2"><span class="inline-block w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>Awaiting NPCI / UMI Regulator Verification</div><div>Wallet <span class="mono font-semibold">${esc(rec.walletAddress)}</span> (${esc(rec.participantId)} · ${esc(rec.mspId)}) is held pending admin approval.</div><div class="text-[11px] text-amber-800">Open <b>admin.html</b> as <b>NPCI-ADMIN-01</b> in another tab to approve this identity. This screen unlocks automatically once approved.</div>`;
+  box.innerHTML=`<div class="font-bold flex items-center gap-2"><span class="inline-block w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>Awaiting NPCI UMI Regulator Verification</div><div>Wallet <span class="mono font-semibold">${esc(rec.walletAddress)}</span> (${esc(rec.participantId)} · ${esc(rec.mspId)}) is held pending admin approval.</div><div class="text-[11px] text-amber-800">Open <b>admin.html</b> as <b>NPCI-ADMIN-01</b> in another tab to approve this identity. This screen unlocks automatically once approved.</div>`;
  }else if(rec.status==='REJECTED'){
   box.className='mt-3 p-3 rounded-lg border border-rose-300 bg-rose-50 text-rose-900 text-xs space-y-1 sm:col-span-2';
   box.innerHTML=`<div class="font-bold">Wallet Verification Rejected by NPCI Regulator</div><div>Wallet <span class="mono font-semibold">${esc(rec.walletAddress)}</span> was denied access.</div>`;

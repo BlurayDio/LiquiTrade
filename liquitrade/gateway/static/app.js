@@ -84,8 +84,8 @@ function card(i,role){
 
 /* ---------- identities & session ---------- */
 const ROLES={
- msme:{role:'msme',label:'MSME Seller',msp:'Org1MSP',wallet:'drunix1msme98a7f3c5e1b9d204a6c8f7e3b1d533a1',id:'MSME-TN-01',vpa:'kaveri.msme@okicici',name:'Kaveri Textiles',desc:'Register receivables, run the AI risk gate and raise liquidity.'},
- buyer:{role:'buyer',label:'Anchor Corporate Buyer',msp:'Org2MSP',wallet:'drunix1byr44c2e7a90b3d51f6e8c2a4d7b0f188b9',id:'BUYER-CORP-01',vpa:'ap.treasury@hdfcbank',name:'Anchor Corp Treasury',desc:'Verify invoices addressed to you and track payables to maturity.'},
+ msme:{role:'msme',label:'MSME Seller',msp:'Org1MSP',wallet:'drunix1msme98a7f3c5e1b9d204a6c8f7e3b1d533a1',id:'MSME-TN-01',vpa:'kaveri.msme@okicici',name:'Demo MSME Enterprise',desc:'Register receivables, run the AI risk gate and raise liquidity.'},
+ buyer:{role:'buyer',label:'Demo Corporate Buyerorate Buyer',msp:'Org2MSP',wallet:'drunix1byr44c2e7a90b3d51f6e8c2a4d7b0f188b9',id:'BUYER-CORP-01',vpa:'ap.treasury@hdfcbank',name:'Demo Corporate Buyer',desc:'Verify invoices addressed to you and track payables to maturity.'},
  investor:{role:'investor',label:'Retail / Institutional Investor',msp:'InvestorMSP',wallet:'drunix1inv71d9a5b2c84e30f9a6d1c7e52b84f152c4',id:'INVESTOR-RETAIL-01',vpa:'arjun.inv@okaxis',name:'Arjun',desc:'Buy fractional ₹100 tokens of AI-cleared receivables over UPI.'},
  admin:{role:'admin',label:'NPCI / UMI Network Regulator',msp:'AdminMSP',wallet:'drunix1adm00e1b6c93a74d20f8b5e1c3a96d799f0',id:'NPCI-ADMIN-01',vpa:'regulator@npci',name:'NPCI Regulator',desc:'Monitor TVL and fraud, settle at maturity, inspect UMI payloads.'},
  lp:{role:'investor',label:'Institution LP',msp:'InvestorMSP',wallet:'drunix1lp00c4e7b1a93d58f2e60b7c1d4a82e377d1',id:'INSTITUTION_LP_DEFAULT',vpa:'treasury.lp@yesbank',name:'Institutional LP'}};
