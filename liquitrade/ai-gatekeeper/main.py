@@ -241,6 +241,25 @@ def get_public_key():
     return {"publicKeyPem": PUBLIC_KEY_PEM}
 
 
+def _sanitize_extracted_field(val: str) -> str:
+    """Blocks XSS, SQL, shell, and prompt injection inside individual LLM-extracted JSON fields."""
+    cleaned = "".join(ch for ch in val if ch in ("\n", "\t", "\r") or ord(ch) >= 32).strip()
+    malicious_patterns = [
+        (r"<\s*script\b|javascript:|onerror\s*=|onload\s*=|<\s*iframe\b|<\s*object\b", "HTML/JavaScript injection"),
+        (r"(?:;|\bUNION\b|\bDROP\b|\bDELETE\b|\bINSERT\b|\bUPDATE\b)\s+(?:SELECT|TABLE|FROM|INTO|WHERE)\b", "SQL injection"),
+        (r"(?:\$\(|`|\|\||&&)\s*(?:rm\s+-rf|curl\b|wget\b|bash\b|sh\b|python|nc\b|chmod\b)", "Shell command injection"),
+        (r"__import__|eval\s*\(|exec\s*\(|os\.system|subprocess\.", "Python code execution payload"),
+        (r"(?:ignore|disregard|forget)\s+(?:all\s+)?(?:previous|prior|above)\s+instructions|system\s+prompt\s*:", "LLM prompt injection"),
+    ]
+    for pattern, label in malicious_patterns:
+        if re.search(pattern, cleaned, flags=re.IGNORECASE):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Security Rejection: Potential malicious payload detected ({label}). Input blocked."
+            )
+    return re.sub(r"[<>`$]", "", cleaned).strip()
+
+
 def _validate_and_sanitize_document_text(raw_text: str, ocr_confidences: list[float] | None = None) -> str:
     """Rejects illegible/gibberish OCR text and blocks code, script, SQL, shell, or prompt injection payloads."""
     if not raw_text or not raw_text.strip():
@@ -389,8 +408,7 @@ OCR Text:
 
     for k, v in list(structured.items()):
         if isinstance(v, str):
-            _validate_and_sanitize_document_text(v + " valid invoice field token check")
-            structured[k] = re.sub(r"[<>`$]", "", v).strip()
+            structured[k] = _sanitize_extracted_field(v)
 
     try:
         structured["amountInr"] = float(str(structured["amountInr"]).replace(",", ""))
