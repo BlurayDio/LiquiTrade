@@ -5,13 +5,54 @@ function login(R){
 const AV={msme:['M','#E8A33D'],buyer:['B','#2B3A8C'],investor:['I','#1E7A55'],admin:['N','#0F1B2D']};
 $('#roles').innerHTML=['msme','buyer','investor','admin'].map(k=>{const R=ROLES[k];return`<div class="rrow"><div class="rav" style="background:${AV[k][1]}">${AV[k][0]}</div><div class="flex-1 min-w-0"><div class="flex items-center gap-2 flex-wrap"><b>${R.label}</b><span class="pill" style="color:var(--ind);border-color:var(--ind)">${R.msp}</span></div><div class="text-xs text-[var(--mute)] mt-0.5">${R.desc}</div><div class="text-[11px] mono text-[var(--mute)] mt-1">${trunc(R.wallet)} · ${R.id}</div>${k==='investor'?'<button class="lnk" data-login="lp">Sign in as Institution LP</button>':''}</div><button class="btn" data-login="${k}">Sign in</button></div>`}).join('');
 const MSP={msme:'Org1MSP',buyer:'Org2MSP',investor:'InvestorMSP',admin:'AdminMSP'};
-$('#c-go').onclick=async()=>{
+let _walletPoll=null;
+function renderWalletWait(rec){
+ let box=$('#c-wait');
+ if(!box){
+  box=document.createElement('div');
+  box.id='c-wait';
+  $('#c-go').parentElement.after(box);
+ }
+ if(rec.status==='PENDING'){
+  box.className='mt-3 p-3 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-xs space-y-1 sm:col-span-2';
+  box.innerHTML=`<div class="font-bold flex items-center gap-2"><span class="inline-block w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>Awaiting NPCI / UMI Regulator Verification</div><div>Wallet <span class="mono font-semibold">${esc(rec.walletAddress)}</span> (${esc(rec.participantId)} · ${esc(rec.mspId)}) is held pending admin approval.</div><div class="text-[11px] text-amber-800">Open <b>admin.html</b> as <b>NPCI-ADMIN-01</b> in another tab to approve this identity. This screen unlocks automatically once approved.</div>`;
+ }else if(rec.status==='REJECTED'){
+  box.className='mt-3 p-3 rounded-lg border border-rose-300 bg-rose-50 text-rose-900 text-xs space-y-1 sm:col-span-2';
+  box.innerHTML=`<div class="font-bold">Wallet Verification Rejected by NPCI Regulator</div><div>Wallet <span class="mono font-semibold">${esc(rec.walletAddress)}</span> was denied access.</div>`;
+ }
+}
+$('#c-go').onclick=async(ev)=>{
+ if(ev)ev.preventDefault();
  const w=$('#c-wallet').value.trim(),id=$('#c-id').value.trim(),v=$('#c-vpa').value.trim(),r=$('#c-role').value;
  if(!/^drunix1\w{8,}$/.test(w))return banner('warn','Wallet address must start with drunix1 and be at least 16 characters');
  if(!id)return banner('warn','Enter a participant ID');
  if(r!=='admin'&&!/^[\w.-]+@[\w-]+$/.test(v))return banner('warn','Enter a valid UPI VPA, for example name@bank');
  {const m=await verify(r,$('#c-pw').value);if(m)return banner('err','Sign-in failed',[m])}
- login({role:r,msp:MSP[r],wallet:w,id,vpa:v||'regulator@npci',name:$('#c-name').value.trim()||id});
+ const payload={role:r,mspId:MSP[r],walletAddress:w,participantId:id,upiVpa:v||'regulator@npci',displayName:$('#c-name').value.trim()||id};
+ const res=await fetch('/wallets/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+ if(!res.ok)return banner('err','Wallet registration failed');
+ const rec=await res.json();
+ if(rec.status==='APPROVED'){
+  return login({role:rec.role,msp:rec.mspId,wallet:rec.walletAddress,id:rec.participantId,vpa:rec.upiVpa,name:rec.displayName});
+ }
+ renderWalletWait(rec);
+ banner('warn','NPCI Verification Required',['Your custom wallet is pending approval from NPCI-ADMIN-01.']);
+ if(_walletPoll)clearInterval(_walletPoll);
+ _walletPoll=setInterval(async()=>{
+  try{
+   const sr=await fetch('/wallets/status/'+encodeURIComponent(w));
+   if(!sr.ok)return;
+   const st=await sr.json();
+   renderWalletWait(st);
+   if(st.status==='APPROVED'){
+    clearInterval(_walletPoll);
+    banner('ok','Wallet approved by NPCI Regulator',['Signing you in now…']);
+    setTimeout(()=>login({role:st.role,msp:st.mspId,wallet:st.walletAddress,id:st.participantId,vpa:st.upiVpa,name:st.displayName}),600);
+   }else if(st.status==='REJECTED'){
+    clearInterval(_walletPoll);
+   }
+  }catch(e){}
+ },3000);
 };
 const CRED={
  msme:['93daad9817eb06c3de81e6ae9f417c67','8d29d13acc8c680943f33df8084e36d488b54213357f11a811a0369445f565f0'],
@@ -41,3 +82,34 @@ $('#pws').onclick=e=>{const i=$('#pwv');i.type=i.type==='password'?'text':'passw
 $('#pwf').onsubmit=async e=>{e.preventDefault();const m=await verify(PWK,$('#pwv').value);if(m){$('#pwe').textContent=m;$('#pwv').select();return}$('#pwm').style.display='none';login(ROLES[PWK])};
 
 if(SES)location.replace(HOME[SES.role]||'login.html');
+
+
+(async function checkRedirectedPendingWallet(){
+ const p = new URLSearchParams(location.search).get('pending');
+ if(!p || typeof renderWalletWait !== 'function') return;
+ try {
+  const r = await fetch('/wallets/status/' + encodeURIComponent(p));
+  if(r.ok){
+   const rec = await r.json();
+   const det = document.querySelector('details');
+   if(det) det.open = true;
+   renderWalletWait(rec);
+   if(rec.status === 'PENDING'){
+    if(_walletPoll) clearInterval(_walletPoll);
+    _walletPoll = setInterval(async()=>{
+     const sr = await fetch('/wallets/status/' + encodeURIComponent(p));
+     if(!sr.ok) return;
+     const st = await sr.json();
+     renderWalletWait(st);
+     if(st.status === 'APPROVED'){
+      clearInterval(_walletPoll);
+      banner('ok','Wallet approved by NPCI Regulator',['Signing you in now…']);
+      setTimeout(()=>login({role:st.role,msp:st.mspId,wallet:st.walletAddress,id:st.participantId,vpa:st.upiVpa,name:st.displayName}),600);
+     } else if(st.status === 'REJECTED'){
+      clearInterval(_walletPoll);
+     }
+    }, 3000);
+   }
+  }
+ } catch(e) {}
+})();

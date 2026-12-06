@@ -120,6 +120,30 @@ function tick(){const el=$('#blk');if(el)el.innerHTML=`<span style="color:#34D39
 setInterval(tick,3000);
 function guard(){
  if(!SES){location.replace('login.html');return false}
+
+// Enforce NPCI Regulator approval for any custom (non-default) wallet identity
+(async function enforceCustomWalletApproval(){
+ if(!SES || !SES.walletAddress) return;
+ const builtin = new Set(Object.values(ROLES).map(r => r.wallet));
+ if(builtin.has(SES.walletAddress)) return;
+ try {
+  const res = await fetch('/wallets/status/' + encodeURIComponent(SES.walletAddress));
+  if(!res.ok){
+   localStorage.removeItem('lt_ses');
+   location.replace('login.html?pending=' + encodeURIComponent(SES.walletAddress));
+   return;
+  }
+  const rec = await res.json();
+  if(rec.status !== 'APPROVED'){
+   localStorage.removeItem('lt_ses');
+   location.replace('login.html?pending=' + encodeURIComponent(SES.walletAddress));
+  }
+ } catch(e) {
+  localStorage.removeItem('lt_ses');
+  location.replace('login.html');
+ }
+})();
+
  if(window.PAGE_ROLE&&SES.role!==window.PAGE_ROLE){location.replace(HOME[SES.role]||'login.html');return false}
  return true;
 }

@@ -32,6 +32,8 @@
  <div class="mb-6"><h1 id="pt" class="text-2xl font-bold"></h1><p id="ps" class="text-sm text-[var(--mute)] mt-1"></p></div>
  <section id="v-admin">
   <div data-pg="overview" id="s-admin" class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5"></div>
+    <h2 data-pg="overview" class="font-bold mb-2">Custom wallet identity approvals</h2>
+  <div data-pg="overview" id="l-wallets" class="grid lg:grid-cols-2 gap-3 mb-6"></div>
   <h2 data-pg="fraud" class="font-bold mb-2">Fraud alerts</h2><div data-pg="fraud" id="l-fraud" class="grid lg:grid-cols-2 gap-3 mb-6"></div>
   <div data-pg="ledgers" class="grid lg:grid-cols-2 gap-4 mb-6">
    <div class="card p-3"><h3 class="font-bold mb-2">NPCI UPI escrow ledger</h3><div id="upi" class="max-h-80 overflow-auto text-xs"></div></div>
@@ -46,7 +48,59 @@
  </div></div>
 </main>
 <script>window.PAGE_ROLE="admin"</script>
-<script src="app.js"></script>
+<script src="app.js?v=3"></script>
 <script>boot()</script>
+
+<script>
+async function loadPendingWallets(){
+  const box=document.getElementById('l-wallets');
+  if(!box)return;
+  try{
+    const r=await fetch('/wallets/pending');
+    if(!r.ok)return;
+    const d=await r.json();
+    const list=d.wallets||[];
+    if(!list.length){
+      box.innerHTML='<div class="card p-3 text-xs text-[var(--mute)]">No custom wallet identity requests pending verification.</div>';
+      return;
+    }
+    box.innerHTML=list.map(w=>{
+      const badge=w.status==='APPROVED'
+        ?'<span class="pill" style="color:#059669;border-color:#059669">APPROVED</span>'
+        :w.status==='REJECTED'
+        ?'<span class="pill" style="color:#dc2626;border-color:#dc2626">REJECTED</span>'
+        :'<span class="pill" style="color:#d97706;border-color:#d97706">PENDING VERIFICATION</span>';
+      const actions=w.status==='PENDING'
+        ?`<div class="flex gap-2 mt-3">
+            <button class="btn" onclick="decideWallet('${w.walletAddress}','APPROVED')">Approve Identity</button>
+            <button class="btn alt" onclick="decideWallet('${w.walletAddress}','REJECTED')">Reject</button>
+          </div>`
+        :`<div class="text-[11px] text-[var(--mute)] mt-2">Reviewed by ${w.reviewedBy||'NPCI-ADMIN-01'}</div>`;
+      return `<div class="card p-3 text-xs">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <b>${w.displayName} (${w.participantId})</b>${badge}
+        </div>
+        <div class="mono text-[11px] text-[var(--mute)]">${w.walletAddress}</div>
+        <div class="mt-1">Role: <b>${w.role.toUpperCase()}</b> · MSP: <b>${w.mspId}</b> · UPI: ${w.upiVpa}</div>
+        ${actions}
+      </div>`;
+    }).join('');
+  }catch(e){}
+}
+async function decideWallet(addr,decision){
+  const r=await fetch('/wallets/'+encodeURIComponent(addr)+'/decision',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({decision,reviewerId:(window.SES&&SES.participantId)||'NPCI-ADMIN-01'})
+  });
+  if(r.ok){
+    if(typeof banner==='function')banner('ok','Wallet '+decision.toLowerCase(),[addr+' is now '+decision]);
+    loadPendingWallets();
+  }
+}
+loadPendingWallets();
+setInterval(loadPendingWallets,4000);
+</script>
+
 </body>
 </html>

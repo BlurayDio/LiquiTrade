@@ -1,3 +1,4 @@
+from datetime import datetime
 from fastapi.staticfiles import StaticFiles
 import json
 from liquitrade.gateway.drunix_bridge import invoke_drunix, TEST_NET
@@ -507,6 +508,83 @@ async def export_umi_ubc_bundle(invoice_id: str, buyer_org: str = "org2"):
             },
         },
     }
+
+
+# --- Custom Wallet Identity Registration & NPCI Admin Approval ---
+CUSTOM_WALLETS: dict[str, dict] = {}
+
+
+@app.post("/wallets/register")
+async def register_custom_wallet(payload: dict):
+    wallet = str(payload.get("walletAddress", "")).strip()
+    role = str(payload.get("role", "")).strip()
+    msp = str(payload.get("mspId", "")).strip()
+    pid = str(payload.get("participantId", "")).strip()
+    vpa = str(payload.get("upiVpa", "")).strip()
+    name = str(payload.get("displayName", "")).strip() or pid
+
+    if not wallet or not role or not pid:
+        raise HTTPException(status_code=400, detail="Missing walletAddress, role, or participantId")
+
+    existing = CUSTOM_WALLETS.get(wallet)
+    if existing:
+        if existing["status"] == "REJECTED":
+            existing.update({
+                "role": role,
+                "mspId": msp,
+                "participantId": pid,
+                "upiVpa": vpa,
+                "displayName": name,
+                "status": "PENDING",
+                "reviewedBy": None,
+                "requestedAt": datetime.utcnow().isoformat() + "Z",
+            })
+            log_event("WALLET_REAPPLIED", f"Custom wallet {wallet} ({pid}) re-submitted for NPCI verification")
+        return existing
+
+    record = {
+        "walletAddress": wallet,
+        "role": role,
+        "mspId": msp,
+        "participantId": pid,
+        "upiVpa": vpa,
+        "displayName": name,
+        "status": "PENDING",
+        "reviewedBy": None,
+        "requestedAt": datetime.utcnow().isoformat() + "Z",
+    }
+    CUSTOM_WALLETS[wallet] = record
+    log_event("WALLET_PENDING", f"Custom wallet {wallet} ({pid} · {msp}) awaiting NPCI Regulator approval")
+    return record
+
+
+@app.get("/wallets/pending")
+async def list_custom_wallets():
+    return {"wallets": list(CUSTOM_WALLETS.values())}
+
+
+@app.get("/wallets/status/{wallet_address}")
+async def get_custom_wallet_status(wallet_address: str):
+    rec = CUSTOM_WALLETS.get(wallet_address.strip())
+    if not rec:
+        raise HTTPException(status_code=404, detail="Custom wallet request not found")
+    return rec
+
+
+@app.post("/wallets/{wallet_address}/decision")
+async def decide_custom_wallet(wallet_address: str, payload: dict):
+    rec = CUSTOM_WALLETS.get(wallet_address.strip())
+    if not rec:
+        raise HTTPException(status_code=404, detail="Custom wallet request not found")
+    decision = str(payload.get("decision", "")).upper()
+    if decision not in ("APPROVED", "REJECTED"):
+        raise HTTPException(status_code=400, detail="Decision must be APPROVED or REJECTED")
+    rec["status"] = decision
+    rec["reviewedBy"] = str(payload.get("reviewerId", "NPCI-ADMIN-01"))
+    rec["reviewedAt"] = datetime.utcnow().isoformat() + "Z"
+    log_event(f"WALLET_{decision}", f"NPCI Regulator {decision} custom wallet {rec['walletAddress']} ({rec['participantId']})")
+    return rec
+
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
 app.mount("/", StaticFiles(directory=str(_STATIC_DIR), html=True), name="static")

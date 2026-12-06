@@ -35,7 +35,7 @@
   <div>
    <div data-pg="register" class="card p-4 max-w-2xl">
     <h2 class="font-bold mb-2">Upload an e-invoice</h2>
-    <label id="drop" class="block border-2 border-dashed border-[var(--line)] rounded-lg text-center text-[var(--mute)] cursor-pointer hover:bg-slate-50">Drop a PDF, PNG, JPG or TXT here, or click to choose<input id="file" type="file" class="hidden" accept=".pdf,.png,.jpg,.jpeg,.txt"></label>
+    <label id="drop" class="block border-2 border-dashed border-[var(--line)] rounded-lg text-center text-[var(--mute)] cursor-pointer hover:bg-slate-50">Drop a PDF, DOCX, PNG, JPG or TXT here, or click to choose<input id="file" type="file" class="hidden" accept=".pdf,.docx,.png,.jpg,.jpeg,.txt"></label>
     <p id="ocrst" class="text-xs mt-2 text-[var(--mute)]"></p>
     <details id="rawbox" class="mt-2 text-xs" hidden><summary class="cursor-pointer font-semibold">Raw OCR text</summary><pre id="raw" class="mt-1 p-2 bg-slate-50 rounded max-h-40 overflow-auto whitespace-pre-wrap"></pre></details>
     <div class="flex flex-wrap gap-2 mt-3"><button class="btn alt" data-preset="a">₹50L Tier-A auto-clear</button><button class="btn alt" data-preset="b">Spike fraud quarantine</button></div>
@@ -49,7 +49,7 @@
  </div></div>
 </main>
 <script>window.PAGE_ROLE="msme"</script>
-<script src="app.js"></script>
+<script src="app.js?v=3"></script>
 <script src="msme.js"></script>
 <script>boot()</script>
 </body>
