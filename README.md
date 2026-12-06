@@ -62,7 +62,7 @@ LiquiTrade/
 
 ### 1. Clone the Repository & Install System Dependencies
 ```bash
-git clone [https://github.com/](https://github.com/)<your-username>/LiquiTrade.git
+git clone [https://github.com/](https://github.com/)Bluraydio/LiquiTrade.git
 cd LiquiTrade
 
 sudo apt-get update
