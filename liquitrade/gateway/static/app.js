@@ -76,7 +76,7 @@ function card(i,role){
  if(role==='msme'&&i.status==='ACCEPTED')h+=`<div class="flex gap-2 items-end mt-3"><label class="text-xs w-28">Discount % p.a.<input class="inp mt-0.5" id="d-${id}" type="number" value="12" step="0.5" min="0"></label><button class="btn" data-act="mint" data-id="${id}">Run AI screen and mint</button></div>`;
  if(role==='msme'&&i.status==='REGISTERED')h+=`<p class="text-xs mt-3 text-[var(--mute)]">Waiting for the anchor buyer to accept.</p>`;
  if(i.status==='REJECTED_BY_BUYER')h+=`<p class="text-xs mt-2 text-rose-700"><b>Rejected by Buyer:</b> ${esc(i.rejectionReason||'Disputed receivable')}</p>`;
- if(role==='buyer'&&i.status==='REGISTERED')h+=`<div class="flex flex-wrap gap-2 mt-3"><button class="btn" data-act="accept" data-id="${id}">Verify &amp; accept on-chain</button><button class="btn alt" style="color:#b91c1c;border-color:#fca5a5" data-act="reject" data-id="${id}">Reject invoice</button></div>`;
+ if(role==='buyer'&&i.status==='REGISTERED')h+=`<div class="flex flex-wrap gap-2 mt-3"><button class="btn" data-act="accept" data-id="${id}">Verify &amp; accept on-chain</button><button type="button" class="btn btn-outline btn-reject-invoice" data-reject-invoice="1" style="border-color:#dc2626;color:#b91c1c;">Reject invoice</button></div>`;
  if(role==='inv'&&i.status==='MINTED'&&av>0)h+=`<div class="flex gap-2 items-end mt-3"><label class="text-xs w-24">Tokens<input class="inp mt-0.5" id="n-${id}" type="number" min="1" max="${av}" value="1"></label><button class="btn" data-act="buy" data-id="${id}" data-p="${i.tokenOfferPriceInr}">Buy with UPI</button><span class="text-xs text-[var(--mute)] pb-2" id="t-${id}">${inr(i.tokenOfferPriceInr)}</span></div>`;
  if(role==='admin'&&i.status==='MINTED')h+=`<button class="btn mt-3" data-act="settle" data-id="${id}">Settle and pay out</button>`;
  return h+'</article>';
@@ -245,3 +245,52 @@ document.addEventListener('input',e=>{if(e.target.id?.startsWith('n-')){const id
 setInterval(()=>refresh(),3000);
 function updSum(){if(!$('#aisum'))return;$('#aisum').textContent='AI engine · '+$('#prov').selectedOptions[0].text+($('#pc').checked?' · cloud preferred':'')}
 if($('#aibar'))$('#aibar').addEventListener('change',updSum);
+
+// Delegated handler for Corporate Buyer 'Reject invoice' button
+document.addEventListener('click', async (ev) => {
+  const btn = ev.target.closest('[data-reject-invoice]');
+  if (!btn) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+
+  const card = btn.closest('[data-id], [data-invoice-id], .inv-card, .card, tr, div');
+  let invId = btn.getAttribute('data-id') || btn.getAttribute('data-invoice-id') || (card && (card.getAttribute('data-id') || card.getAttribute('data-invoice-id')));
+  if (!invId && card) {
+    const m = card.textContent.match(/INV-[A-Z0-9-]+/i);
+    if (m) invId = m[0];
+  }
+  if (!invId) {
+    alert('Could not determine Invoice ID from card.');
+    return;
+  }
+
+  const reason = window.prompt('Enter rejection reason for ' + invId + ':', 'PO / Goods Receipt mismatch');
+  if (reason === null) return;
+
+  btn.disabled = true;
+  btn.textContent = 'Rejecting...';
+  try {
+    const buyerId = (typeof SES !== 'undefined' && SES && SES.id) ? SES.id : 'BUYER-CORP-01';
+    const res = await fetch(`/invoices/${encodeURIComponent(invId)}/reject`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ buyerId, reason: reason.trim() || 'Rejected by Corporate Buyer' })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.detail || `HTTP ${res.status}`);
+    }
+    if (typeof toast === 'function') {
+      toast(`${invId} marked REJECTED_BY_BUYER`, 'warn');
+    } else {
+      alert(`${invId} rejected (${reason})`);
+    }
+    if (typeof refresh === 'function') await refresh();
+    else if (typeof loadState === 'function') await loadState();
+    else window.location.reload();
+  } catch (err) {
+    alert('Reject failed: ' + err.message);
+    btn.disabled = false;
+    btn.textContent = 'Reject invoice';
+  }
+});
