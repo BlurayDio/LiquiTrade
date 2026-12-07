@@ -12,7 +12,7 @@ import networkx as nx
 import numpy as np
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
-from fastapi import FastAPI, File, Form, UploadFile
+from fastapi import FastAPI, File, Form, UploadFile, HTTPException
 from PIL import Image
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
