@@ -228,6 +228,24 @@ async def step2_buyer_accept(invoice_id: str, req: BuyerAcceptReq):
 class BuyerRejectReq(BaseModel):
     buyerId: str = "BUYER-CORP-01"
     reason: str = "Disputed goods/services or PO mismatch"
+
+
+@app.post("/invoices/{invoice_id}/reject")
+async def step2_buyer_reject(invoice_id: str, req: Optional[BuyerRejectReq] = None):
+    asset = LEDGER_INVOICES.get(invoice_id)
+    if not asset:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    if asset["status"] != "REGISTERED":
+        raise HTTPException(status_code=400, detail=f"Invalid state: {asset['status']}")
+    buyer_id = req.buyerId if req else "BUYER-CORP-01"
+    reason = (req.reason if req else "").strip() or "Disputed goods/services or PO mismatch"
+    asset["status"] = "REJECTED_BY_BUYER"
+    asset["rejectionReason"] = reason
+    asset["rejectedBy"] = buyer_id
+    sync_to_drunix("RejectInvoice", [invoice_id, buyer_id, reason], org=2)
+    log_event("2_REJECTED", f"Buyer {buyer_id} rejected {invoice_id}: {reason}")
+    return {"step": "2_REJECTED", "invoice": asset}
+
 @app.post("/invoices/{invoice_id}/screen-and-mint")
 async def step3_4_5_ai_gate_and_mint(invoice_id: str, body: Optional[ScreenMintReq] = None):
     asset = LEDGER_INVOICES.get(invoice_id)

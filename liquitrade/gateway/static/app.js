@@ -296,7 +296,7 @@ document.addEventListener('click', async (ev) => {
     else if (typeof loadState === 'function') await loadState();
     else window.location.reload();
   } catch (err) {
-    alert('Reject failed: ' + err.message);
+    if (typeof toast === 'function') { toast('Reject failed: ' + err.message, 'err'); } else { console.error(err); }
     btn.disabled = false;
     btn.textContent = 'Reject invoice';
   }
