@@ -590,29 +590,3 @@ async def decide_custom_wallet(wallet_address: str, payload: dict):
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
 app.mount("/", StaticFiles(directory=str(_STATIC_DIR), html=True), name="static")
-
-
-@app.post("/invoices/{invoice_id}/reject")
-async def reject_invoice(invoice_id: str, payload: dict = Body(default={})):
-    g = globals()
-    st = g["load_state"]() if "load_state" in g else (g["_load_state"]() if "_load_state" in g else g.get("STATE"))
-    if st is None:
-        raise HTTPException(status_code=500, detail="Gateway state store unavailable")
-    invs = st.get("invoices", [])
-    inv = invs.get(invoice_id) if isinstance(invs, dict) else next(
-        (x for x in invs if isinstance(x, dict) and x.get("invoiceId") == invoice_id), None
-    )
-    if not inv:
-        raise HTTPException(status_code=404, detail=f"Invoice {invoice_id} not found")
-    reason = str(payload.get("reason") or "PO / Goods Receipt mismatch").strip()
-    inv["status"] = "REJECTED_BY_BUYER"
-    inv["rejectionReason"] = reason
-    inv["rejectedBy"] = str(payload.get("buyerId") or "BUYER-CORP-01")
-    if "save_state" in g:
-        try:
-            g["save_state"](st)
-        except TypeError:
-            g["save_state"]()
-    elif "_save_state" in g:
-        g["_save_state"](st)
-    return {"ok": True, "invoice": inv}
