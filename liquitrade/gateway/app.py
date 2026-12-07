@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 import httpx
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile, Body
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
@@ -228,26 +228,6 @@ async def step2_buyer_accept(invoice_id: str, req: BuyerAcceptReq):
 class BuyerRejectReq(BaseModel):
     buyerId: str = "BUYER-CORP-01"
     reason: str = "Disputed goods/services or PO mismatch"
-
-
-@app.post("/invoices/{invoice_id}/reject")
-async def step2_buyer_reject(invoice_id: str, req: BuyerRejectReq):
-    asset = INVOICES.get(invoice_id)
-    if not asset:
-        raise HTTPException(status_code=404, detail="Invoice not found")
-    if asset["status"] != "REGISTERED":
-        raise HTTPException(status_code=400, detail=f"Cannot reject invoice in status {asset['status']}")
-    asset["status"] = "REJECTED_BY_BUYER"
-    asset["rejectionReason"] = (req.reason or "Rejected by Corporate Buyer").strip()
-    asset["rejectedBy"] = req.buyerId
-    sync_to_drunix("RejectInvoice", [invoice_id, req.buyerId, asset["rejectionReason"]], org=2)
-    log_event("2_REJECTED", f"Buyer {req.buyerId} rejected {invoice_id}: {asset['rejectionReason']}")
-    if "save_state" in globals():
-        save_state()
-    return asset
-
-
-
 @app.post("/invoices/{invoice_id}/screen-and-mint")
 async def step3_4_5_ai_gate_and_mint(invoice_id: str, body: Optional[ScreenMintReq] = None):
     asset = LEDGER_INVOICES.get(invoice_id)
@@ -610,3 +590,29 @@ async def decide_custom_wallet(wallet_address: str, payload: dict):
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
 app.mount("/", StaticFiles(directory=str(_STATIC_DIR), html=True), name="static")
+
+
+@app.post("/invoices/{invoice_id}/reject")
+async def reject_invoice(invoice_id: str, payload: dict = Body(default={})):
+    g = globals()
+    st = g["load_state"]() if "load_state" in g else (g["_load_state"]() if "_load_state" in g else g.get("STATE"))
+    if st is None:
+        raise HTTPException(status_code=500, detail="Gateway state store unavailable")
+    invs = st.get("invoices", [])
+    inv = invs.get(invoice_id) if isinstance(invs, dict) else next(
+        (x for x in invs if isinstance(x, dict) and x.get("invoiceId") == invoice_id), None
+    )
+    if not inv:
+        raise HTTPException(status_code=404, detail=f"Invoice {invoice_id} not found")
+    reason = str(payload.get("reason") or "PO / Goods Receipt mismatch").strip()
+    inv["status"] = "REJECTED_BY_BUYER"
+    inv["rejectionReason"] = reason
+    inv["rejectedBy"] = str(payload.get("buyerId") or "BUYER-CORP-01")
+    if "save_state" in g:
+        try:
+            g["save_state"](st)
+        except TypeError:
+            g["save_state"]()
+    elif "_save_state" in g:
+        g["_save_state"](st)
+    return {"ok": True, "invoice": inv}

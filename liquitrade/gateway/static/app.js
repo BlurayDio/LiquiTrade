@@ -76,7 +76,7 @@ function card(i,role){
  if(role==='msme'&&i.status==='ACCEPTED')h+=`<div class="flex gap-2 items-end mt-3"><label class="text-xs w-28">Discount % p.a.<input class="inp mt-0.5" id="d-${id}" type="number" value="12" step="0.5" min="0"></label><button class="btn" data-act="mint" data-id="${id}">Run AI screen and mint</button></div>`;
  if(role==='msme'&&i.status==='REGISTERED')h+=`<p class="text-xs mt-3 text-[var(--mute)]">Waiting for the anchor buyer to accept.</p>`;
  if(i.status==='REJECTED_BY_BUYER')h+=`<p class="text-xs mt-2 text-rose-700"><b>Rejected by Buyer:</b> ${esc(i.rejectionReason||'Disputed receivable')}</p>`;
- if(role==='buyer'&&i.status==='REGISTERED')h+=`<div class="flex flex-wrap gap-2 mt-3"><button class="btn" data-act="accept" data-id="${id}">Verify &amp; accept on-chain</button><button type="button" class="btn btn-outline btn-reject-invoice" data-reject-invoice="1" data-id="${id}" style="border-color:#dc2626;color:#b91c1c;">Reject invoice</button></div>`;
+ if(role==='buyer'&&i.status==='REGISTERED')h+=`<div class="flex flex-wrap gap-2 mt-3"><button class="btn" data-act="accept" data-id="${id}">Verify &amp; accept on-chain</button><input class="inp" id="rej-reason-${id}" type="text" placeholder="Rejection reason (optional)" value="PO / Goods Receipt mismatch" style="max-width:220px;font-size:12px;padding:6px 8px;"><button type="button" class="btn btn-outline btn-reject-invoice" data-reject-invoice="1" data-id="${id}" style="border-color:#dc2626;color:#b91c1c;">Reject invoice</button></div>`;
  if(role==='inv'&&i.status==='MINTED'&&av>0)h+=`<div class="flex gap-2 items-end mt-3"><label class="text-xs w-24">Tokens<input class="inp mt-0.5" id="n-${id}" type="number" min="1" max="${av}" value="1"></label><button class="btn" data-act="buy" data-id="${id}" data-p="${i.tokenOfferPriceInr}">Buy with UPI</button><span class="text-xs text-[var(--mute)] pb-2" id="t-${id}">${inr(i.tokenOfferPriceInr)}</span></div>`;
  if(role==='admin'&&i.status==='MINTED')h+=`<button class="btn mt-3" data-act="settle" data-id="${id}">Settle and pay out</button>`;
  return h+'</article>';
@@ -271,8 +271,8 @@ document.addEventListener('click', async (ev) => {
     return;
   }
 
-  const reason = window.prompt('Enter rejection reason for ' + invId + ':', 'PO / Goods Receipt mismatch');
-  if (reason === null) return;
+  const reasonEl = document.getElementById('rej-reason-' + invId);
+  const reason = reasonEl ? reasonEl.value : 'PO / Goods Receipt mismatch';
 
   btn.disabled = true;
   btn.textContent = 'Rejecting...';
